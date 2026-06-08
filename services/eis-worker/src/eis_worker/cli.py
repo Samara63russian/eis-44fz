@@ -129,5 +129,25 @@ def daily_sync(days: int):
     click.echo(json.dumps(result, ensure_ascii=False, indent=2))
 
 
+@cli.command()
+@click.option("--poll-time", "-t", default=60, help="Poll timeout in seconds")
+def vkteams_poll(poll_time: int):
+    """Run VK Teams bot event poller (long polling)."""
+    from eis_worker.bots.vkteams_poller import run_poller
+
+    click.echo(f"Starting VK Teams poller (poll_time={poll_time}s)...")
+    run_poller(poll_time=poll_time)
+
+
+@cli.command()
+def dispatch_notifications():
+    """Dispatch pending user notifications."""
+    from eis_worker.notifications.dispatcher import NotificationDispatcher
+
+    dispatcher = NotificationDispatcher()
+    result = dispatcher.dispatch_pending()
+    click.echo(json.dumps(result, ensure_ascii=False, indent=2))
+
+
 if __name__ == "__main__":
     cli()

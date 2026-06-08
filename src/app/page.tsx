@@ -16,6 +16,12 @@ export default function Home() {
               </p>
             </div>
             <div className="flex items-center gap-2">
+              <a
+                href="/telegram"
+                className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 dark:bg-blue-950 dark:text-blue-300"
+              >
+                Telegram Mini App
+              </a>
               <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700 dark:bg-green-950 dark:text-green-300">
                 SOAP getDocsIP
               </span>

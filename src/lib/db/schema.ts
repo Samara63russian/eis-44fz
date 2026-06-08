@@ -106,7 +106,58 @@ export const syncJobs = pgTable("sync_jobs", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const platformAccounts = pgTable("platform_accounts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull(),
+  platform: varchar("platform", { length: 20 }).notNull(),
+  externalId: varchar("external_id", { length: 100 }).notNull(),
+  displayName: text("display_name"),
+  username: varchar("username", { length: 100 }),
+  metadata: jsonb("metadata").default({}),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const userSearchProfiles = pgTable("user_search_profiles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull(),
+  name: varchar("name", { length: 100 }).notNull().default("Мой профиль"),
+  includeKeywords: text("include_keywords").array().default([]),
+  excludeKeywords: text("exclude_keywords").array().default([]),
+  regionCodes: text("region_codes").array().default([]),
+  okpd2Codes: text("okpd2_codes").array().default([]),
+  minPrice: numeric("min_price", { precision: 18, scale: 2 }),
+  maxPrice: numeric("max_price", { precision: 18, scale: 2 }),
+  procedureTypes: text("procedure_types").array().default([]),
+  isActive: boolean("is_active").default(true),
+  notifyTelegram: boolean("notify_telegram").default(true),
+  notifyVkteams: boolean("notify_vkteams").default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const userNotifications = pgTable("user_notifications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull(),
+  profileId: uuid("profile_id"),
+  procurementId: uuid("procurement_id").notNull(),
+  platform: varchar("platform", { length: 20 }).notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 export type Procurement = typeof procurements.$inferSelect;
 export type Organization = typeof organizations.$inferSelect;
 export type Region = typeof regions.$inferSelect;
 export type SyncJob = typeof syncJobs.$inferSelect;
+export type User = typeof users.$inferSelect;
+export type UserSearchProfile = typeof userSearchProfiles.$inferSelect;

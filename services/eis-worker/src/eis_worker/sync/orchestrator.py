@@ -11,6 +11,7 @@ from eis_worker.config import ALL_REGION_CODES, FZ44_CONTRACT_TYPES, FZ44_NOTIFI
 from eis_worker.db.repository import EisRepository
 from eis_worker.parsers.contract import parse_contract_xml
 from eis_worker.parsers.notification import parse_notification_xml
+from eis_worker.notifications.dispatcher import NotificationDispatcher
 from eis_worker.soap.client import EisSoapClient, EisSoapError
 
 logger = structlog.get_logger()
@@ -25,6 +26,7 @@ class SyncOrchestrator:
     ):
         self.soap = soap_client or EisSoapClient()
         self.repo = repository or EisRepository()
+        self.notifier = NotificationDispatcher(self.repo)
         self.rate_limit_delay = rate_limit_delay
 
     def sync_region_date(
@@ -101,6 +103,8 @@ class SyncOrchestrator:
         found = len(documents)
         saved = 0
 
+        new_procurement_ids: list[str] = []
+
         with self.repo.session() as session:
             for doc in documents:
                 is_new = self.repo.log_raw_document(
@@ -113,10 +117,20 @@ class SyncOrchestrator:
                 if not is_new:
                     continue
 
-                saved += self._process_document(session, doc.content, subsystem)
+                proc_id = self._process_document(session, doc.content, subsystem)
+                if proc_id:
+                    saved += 1
+                    new_procurement_ids.append(proc_id)
 
             self.repo.finish_sync_job(session, job_id, "completed", found, saved)
             session.commit()
+
+        queued = 0
+        for proc_id in new_procurement_ids:
+            queued += self.notifier.queue_for_procurement(proc_id)
+
+        if queued > 0:
+            self.notifier.dispatch_pending()
 
         logger.info(
             "sync_completed",
@@ -125,19 +139,17 @@ class SyncOrchestrator:
             document_type=document_type,
             found=found,
             saved=saved,
+            notifications_queued=queued,
         )
         return found, saved
 
-    def _process_document(self, session, content: bytes, subsystem: str) -> int:
-        saved = 0
-
+    def _process_document(self, session, content: bytes, subsystem: str) -> str | None:
         procurement = parse_notification_xml(content)
         if procurement:
             customer_id = None
             if procurement.customer:
                 customer_id = self.repo.upsert_organization(session, procurement.customer)
-            self.repo.upsert_procurement(session, procurement, customer_id)
-            return 1
+            return self.repo.upsert_procurement(session, procurement, customer_id)
 
         contract = parse_contract_xml(content)
         if contract:
@@ -162,9 +174,8 @@ class SyncOrchestrator:
             self.repo.upsert_contract(
                 session, contract, customer_id, supplier_id, procurement_id
             )
-            return 1
 
-        return saved
+        return None
 
     def sync_reestr_number(self, reestr_number: str) -> dict:
         """Sync a single procurement by registry number."""
@@ -185,16 +196,24 @@ class SyncOrchestrator:
             raise
 
         saved = 0
+        new_procurement_ids: list[str] = []
         with self.repo.session() as session:
             for doc in documents:
                 self.repo.log_raw_document(
                     session, job_id, doc.file_name, doc.content_hash
                 )
-                saved += self._process_document(session, doc.content, "PRIZ")
+                proc_id = self._process_document(session, doc.content, "PRIZ")
+                if proc_id:
+                    saved += 1
+                    new_procurement_ids.append(proc_id)
             self.repo.finish_sync_job(session, job_id, "completed", len(documents), saved)
             session.commit()
 
-        return {"reestr_number": reestr_number, "found": len(documents), "saved": saved}
+        queued = sum(self.notifier.queue_for_procurement(pid) for pid in new_procurement_ids)
+        if queued > 0:
+            self.notifier.dispatch_pending()
+
+        return {"reestr_number": reestr_number, "found": len(documents), "saved": saved, "notifications_queued": queued}
 
     def sync_all_regions(
         self,
