@@ -6,12 +6,19 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:up": "docker compose up -d postgres redis",
+    "worker:test": "cd services/eis-worker && python -m pytest tests/ -v",
+    "worker:install": "cd services/eis-worker && pip install -e '.[dev]'"
   },
   "dependencies": {
+    "date-fns": "^4.4.0",
+    "drizzle-orm": "^0.45.2",
     "next": "16.2.3",
+    "postgres": "^3.4.9",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
