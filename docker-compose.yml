@@ -10,6 +10,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./db/migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql
+      - ./db/migrations/002_users_platforms.sql:/docker-entrypoint-initdb.d/002_users_platforms.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U eis -d eis_44fz"]
       interval: 5s
@@ -27,6 +28,23 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://eis:eis_dev_password@postgres:5432/eis_44fz
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    profiles:
+      - full
 
 volumes:
   postgres_data:

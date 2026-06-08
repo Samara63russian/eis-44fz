@@ -1,11 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
-import {
-  organizations,
-  procurementLots,
-  procurements,
-  regions,
-} from "@/lib/db/schema";
+import { procurementLots, regions } from "@/lib/db/schema";
 
 export interface ProcurementSearchParams {
   query?: string;

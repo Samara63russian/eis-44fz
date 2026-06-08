@@ -54,7 +54,6 @@ FZ44_NOTIFICATION_TYPES: list[str] = [
     "epNotificationEZakKD",
     "epNotificationEZakKOU",
     "epNotificationEZakKDM",
-    "epNotificationEZakKOU",
     "epNotificationEZP",
     "epNotificationEF",
     "epNotificationEZK",

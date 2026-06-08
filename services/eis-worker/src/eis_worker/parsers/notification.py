@@ -84,9 +84,9 @@ def parse_notification_xml(xml_content: bytes | str) -> ProcurementData | None:
     region_code = customer.get("region_code")
 
   # Extract purchase object info
-    purchase_obj = find_first(notification, "purchaseObjectInfo") or find_first(
-        notification, "purchaseObjectsInfo"
-    )
+    purchase_obj = find_first(notification, "purchaseObjectInfo")
+    if purchase_obj is None:
+        purchase_obj = find_first(notification, "purchaseObjectsInfo")
     name = (
         find_text(notification, ".//purchaseObjectInfo")
         or find_text(notification, ".//name")
@@ -107,9 +107,9 @@ def parse_notification_xml(xml_content: bytes | str) -> ProcurementData | None:
         if total > 0:
             max_price = total
 
-    placing_way_el = find_first(notification, "placingWay") or find_first(
-        notification, "placingWayInfo"
-    )
+    placing_way_el = find_first(notification, "placingWay")
+    if placing_way_el is None:
+        placing_way_el = find_first(notification, "placingWayInfo")
     placing_way = None
     if placing_way_el is not None:
         placing_way = (
@@ -197,7 +197,9 @@ def _parse_lots(notification: ET.Element) -> list[LotData]:
 
         okpd2_code = None
         okpd2_name = None
-        okpd2_el = find_first(lot_el, "OKPD2") or find_first(lot_el, "okpd2")
+        okpd2_el = find_first(lot_el, "OKPD2")
+        if okpd2_el is None:
+            okpd2_el = find_first(lot_el, "okpd2")
         if okpd2_el is not None:
             okpd2_code = _find_in_notification(okpd2_el, "code") or okpd2_el.findtext("code")
             okpd2_name = _find_in_notification(okpd2_el, "name") or okpd2_el.findtext("name")

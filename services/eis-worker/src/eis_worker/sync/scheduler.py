@@ -42,7 +42,7 @@ def run_daily_sync(
                 result = orchestrator.sync_region_date(
                     region_code=region,
                     target_date=target_date,
-                    document_types=FZ44_NOTIFICATION_TYPES[:5],
+                    document_types=FZ44_NOTIFICATION_TYPES,
                 )
                 summary["regions"] += 1
                 summary["found"] += result["found"]

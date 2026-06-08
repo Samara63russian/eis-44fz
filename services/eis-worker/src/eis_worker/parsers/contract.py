@@ -52,7 +52,9 @@ def parse_contract_xml(xml_content: bytes | str) -> ContractData | None:
         if contract_el is None:
             return None
     else:
-        contract_el = find_first(root, "contract") or root
+        contract_el = find_first(root, "contract")
+        if contract_el is None:
+            contract_el = root
 
     reg_number = (
         find_text(contract_el, ".//regNum")
@@ -65,10 +67,14 @@ def parse_contract_xml(xml_content: bytes | str) -> ContractData | None:
 
     customer = get_customer_info(contract_el)
 
-    supplier_el = find_first(contract_el, "supplier") or find_first(contract_el, "suppliers")
+    supplier_el = find_first(contract_el, "supplier")
+    if supplier_el is None:
+        supplier_el = find_first(contract_el, "suppliers")
     supplier: dict[str, Any] = {}
     if supplier_el is not None:
-        org = find_first(supplier_el, "organization") or supplier_el
+        org = find_first(supplier_el, "organization")
+        if org is None:
+            org = supplier_el
         supplier = {
             "inn": _find_in_contract(org, "INN") or _find_in_contract(org, "inn"),
             "kpp": _find_in_contract(org, "KPP") or _find_in_contract(org, "kpp"),

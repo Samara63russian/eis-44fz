@@ -24,7 +24,7 @@ interface Region {
 }
 
 export function ProfileEditor() {
-  const { initData } = useTelegram();
+  const { initData, haptic, webApp } = useTelegram();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [regions, setRegions] = useState<Region[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,9 +37,8 @@ export function ProfileEditor() {
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
 
-  const headers = getAuthHeaders(initData);
-
   const load = useCallback(async () => {
+    const headers = getAuthHeaders(initData);
     setLoading(true);
     try {
       const [profilesRes, regionsRes] = await Promise.all([
@@ -78,6 +77,7 @@ export function ProfileEditor() {
     setMessage(null);
 
     try {
+      const headers = getAuthHeaders(initData);
       const res = await fetch("/api/v1/me/profiles", {
         method: "PUT",
         headers: { ...headers, "Content-Type": "application/json" },
@@ -101,6 +101,7 @@ export function ProfileEditor() {
       });
 
       if (!res.ok) throw new Error("Save failed");
+      haptic("success");
       setMessage("✅ Профиль сохранён");
       await load();
     } catch {
@@ -111,10 +112,25 @@ export function ProfileEditor() {
   };
 
   const toggleRegion = (code: string) => {
+    haptic("light");
     setSelectedRegions((prev) =>
       prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
     );
   };
+
+  useEffect(() => {
+    if (!webApp) return;
+    const btn = webApp.MainButton;
+    const onSave = () => { save(); };
+    btn.setText("💾 Сохранить профиль");
+    btn.show();
+    btn.onClick(onSave);
+    return () => {
+      btn.offClick(onSave);
+      btn.hide();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [webApp]);
 
   if (loading) {
     return <div className="p-4 text-center text-zinc-500">Загрузка...</div>;

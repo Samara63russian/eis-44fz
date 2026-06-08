@@ -1,155 +1,77 @@
-# ЕИС 44-ФЗ — Система парсинга госзакупок
+# ЕИС 44-ФЗ — Платформа мониторинга госзакупок
 
-Production-ready решение для загрузки, хранения и поиска закупок по 44-ФЗ из Единой информационной системы (zakupki.gov.ru).
+Production-ready SaaS для загрузки, поиска и мониторинга закупок по 44-ФЗ из ЕИС (zakupki.gov.ru) с персональными профилями, аналитикой и уведомлениями в Telegram / VK Teams.
+
+## Возможности
+
+| Модуль | Описание |
+|--------|----------|
+| **ETL Worker** | SOAP getDocsIP, 23+ типов извещений, контракты, дедупликация |
+| **Поиск** | Полнотекстовый FTS, 15+ фильтров, экспорт CSV |
+| **Аналитика** | KPI, графики по регионам и типам процедур |
+| **Telegram** | Mini App + бот с командами и push-уведомлениями |
+| **VK Teams** | Бот + long-polling, те же команды |
+| **Профили** | Персональные регионы, ключевые слова, ОКПД2, цена |
+
+## Быстрый старт
+
+```bash
+cp .env.example .env
+make db                    # PostgreSQL + Redis (миграции 001 + 002)
+make install               # Python worker
+npm install && npm run dev # http://localhost:3000
+```
+
+```bash
+# Синхронизация из ЕИС (нужен EIS_TOKEN)
+eis sync-region -r 77 -d 2026-06-07
+
+# VK Teams bot poller
+eis vkteams-poll
+```
+
+## Страницы
+
+| URL | Описание |
+|-----|----------|
+| `/` | Landing + дашборд + поиск |
+| `/procurements/{regNumber}` | Детальная карточка закупки |
+| `/telegram` | Telegram Mini App |
+
+## API
+
+```
+GET  /api/health
+GET  /api/v1/procurements?q=...&region=77
+GET  /api/v1/procurements/export        → CSV
+GET  /api/v1/procurements/{regNumber}
+GET  /api/v1/analytics                  → KPI + charts
+GET  /api/v1/me/profiles                → Auth: tma {initData}
+POST /api/telegram/webhook
+POST /api/vkteams/events
+```
 
 ## Архитектура
 
 ```
-┌─────────────────────────────────────────────────┐
-│           Next.js 16 (UI + REST API)            │
-│   Поиск · Фильтры · ОКПД2 · Статистика         │
-└────────────────────┬────────────────────────────┘
-                     │ PostgreSQL
-┌────────────────────▼────────────────────────────┐
-│              PostgreSQL 16 + pg_trgm             │
-│   procurements · lots · contracts · orgs        │
-└────────────────────▲────────────────────────────┘
-                     │
-┌────────────────────┴────────────────────────────┐
-│         Python EIS Worker (SOAP getDocsIP)      │
-│   Синхронизация · XML парсинг · 23+ типов      │
-└────────────────────┬────────────────────────────┘
-                     │ HTTPS + SOAP
-┌────────────────────▼────────────────────────────┐
-│    int.zakupki.gov.ru/eis-integration/          │
-└─────────────────────────────────────────────────┘
+int.zakupki.gov.ru → Python Worker → PostgreSQL → Next.js 16
+                                        ↓
+                              Telegram / VK Teams bots
 ```
 
-## Быстрый старт
+## Стек
 
-### 1. Инфраструктура
+- **Frontend:** Next.js 16, React 19, Tailwind 4, Recharts, Lucide
+- **Backend:** Drizzle ORM, PostgreSQL 16 (pg_trgm, tsvector)
+- **Worker:** Python 3.12, httpx, lxml, SQLAlchemy, Click CLI
+- **Bots:** Telegram Bot API, VK Teams Bot API (api.icq.net)
+
+## Тесты
 
 ```bash
-cp .env.example .env
-make db          # PostgreSQL + Redis
+npm run build
+npm run lint
+npm run worker:test    # 8 Python tests
 ```
 
-### 2. Python-воркер
-
-```bash
-# Получите токен: https://zakupki.gov.ru/pmd/auth/welcome
-# Заполните EIS_TOKEN в services/eis-worker/.env
-
-make install
-make test-connection
-make sync-region REGION=77 DATE=2026-06-07
-```
-
-### 3. Next.js
-
-```bash
-npm install
-npm run dev
-# → http://localhost:3000
-```
-
-## API
-
-### Поиск закупок
-
-```
-GET /api/v1/procurements?q=программное+обеспечение&region=77&minPrice=100000&page=1
-```
-
-Параметры: `q`, `region`, `okpd2`, `minPrice`, `maxPrice`, `dateFrom`, `dateTo`, `customerInn`, `procedureType`, `include`, `exclude`, `sortBy`, `sortOrder`, `page`, `pageSize`
-
-### Детали закупки
-
-```
-GET /api/v1/procurements/{regNumber}
-```
-
-### Статистика
-
-```
-GET /api/v1/stats
-```
-
-## Возможности
-
-- **Официальный SOAP API** `getDocsIP` — легальный канал данных
-- **23+ типов извещений** 44-ФЗ (аукционы, конкурсы, котировки)
-- **Полнотекстовый поиск** на русском (PostgreSQL tsvector)
-- **Фильтры**: регион, ОКПД2, цена, даты, ИНН заказчика, ключевые слова
-- **Контракты** (подсистема RPEC)
-- **Идемпотентная синхронизация** с дедупликацией по хешу
-- **Аудит** всех загруженных документов
-- **Telegram Mini App** — персональный поиск и настройка профиля
-- **Telegram Bot** — команды, уведомления, быстрый поиск
-- **VK Teams Bot** — аналогичный функционал для корпоративных пользователей
-- **Персональные профили** — у каждого пользователя свои регионы и ключевые слова
-- **Push-уведомления** — автоматическая рассылка при появлении подходящих закупок
-
-## Telegram Mini App
-
-1. Создайте бота через [@BotFather](https://t.me/BotFather)
-2. Настройте Mini App URL: `https://your-domain.com/telegram`
-3. Установите webhook:
-   ```
-   curl "https://api.telegram.org/bot{TOKEN}/setWebhook?url=https://your-domain.com/api/telegram/webhook&secret_token={SECRET}"
-   ```
-
-### Команды бота
-
-| Команда | Описание |
-|---------|----------|
-| `/start` | Приветствие и кнопка Mini App |
-| `/profile` | Текущий профиль поиска |
-| `/search` | Найти закупки по профилю |
-| `/regions` | Ваши регионы |
-| `/keywords` | Ключевые слова |
-| `/setregions 77,50` | Задать регионы |
-| `/addword строительство` | Добавить ключевое слово |
-
-## VK Teams Bot
-
-1. Создайте бота через [Метабот](https://teams.vk.com/profile/70001) в VK Teams
-2. Запустите poller:
-   ```bash
-   eis vkteams-poll
-   ```
-3. Poller пересылает события в `/api/vkteams/events`
-
-## Персональные профили
-
-Каждый пользователь настраивает свой точечный поиск:
-
-- **Регионы** — только закупки из выбранных субъектов РФ
-- **Ключевые слова** — все слова должны присутствовать в названии
-- **Исключения** — закупки с этими словами отфильтровываются
-- **Ценовой диапазон** — мин/макс НМЦК
-- **Уведомления** — отдельно для Telegram и VK Teams
-
-API профиля (требует Telegram initData в заголовке `Authorization: tma ...`):
-
-```
-GET  /api/v1/me/profiles
-PUT  /api/v1/me/profiles  { id, regionCodes, includeKeywords, ... }
-GET  /api/v1/me/matches   — закупки по вашему профилю
-```
-
-## Структура проекта
-
-```
-├── src/                          # Next.js приложение
-│   ├── app/api/v1/               # REST API
-│   ├── components/               # UI компоненты
-│   └── lib/eis/                  # Поисковый движок
-├── services/eis-worker/          # Python ETL воркер
-│   └── src/eis_worker/
-│       ├── soap/                 # SOAP клиент getDocsIP
-│       ├── parsers/              # XML парсеры 44-ФЗ
-│       └── sync/                 # Оркестратор синхронизации
-├── db/migrations/                # SQL схема
-└── docker-compose.yml            # PostgreSQL + Redis
-```
+CI: `.github/workflows/ci.yml`

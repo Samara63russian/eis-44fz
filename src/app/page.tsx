@@ -1,44 +1,38 @@
+import { Hero } from "@/components/landing/hero";
+import { Features } from "@/components/landing/features";
+import { SiteHeader } from "@/components/layout/site-header";
+import { KpiGrid } from "@/components/dashboard/kpi-grid";
+import { AnalyticsCharts } from "@/components/dashboard/analytics-charts";
 import { ProcurementSearch } from "@/components/procurement-search";
-import { StatsPanel } from "@/components/stats-panel";
 
 export default function Home() {
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
-      <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
-                ЕИС 44-ФЗ
-              </h1>
-              <p className="mt-1 text-sm text-zinc-500">
-                Поиск и мониторинг государственных закупок
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <a
-                href="/telegram"
-                className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 dark:bg-blue-950 dark:text-blue-300"
-              >
-                Telegram Mini App
-              </a>
-              <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700 dark:bg-green-950 dark:text-green-300">
-                SOAP getDocsIP
-              </span>
-            </div>
-          </div>
-        </div>
-      </header>
+      <SiteHeader />
+      <Hero />
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <KpiGrid />
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8">
+        <AnalyticsCharts />
+      </section>
+
+      <section id="search" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="mb-8">
-          <StatsPanel />
+          <h2 className="text-2xl font-bold text-zinc-900 dark:text-white">Поиск закупок</h2>
+          <p className="mt-1 text-zinc-500">
+            Полнотекстовый поиск с фильтрами по региону, ОКПД2, цене и ключевым словам
+          </p>
         </div>
         <ProcurementSearch />
-      </main>
+      </section>
 
-      <footer className="border-t border-zinc-200 py-6 dark:border-zinc-800">
-        <div className="mx-auto max-w-7xl px-4 text-center text-xs text-zinc-400 sm:px-6">
+      <Features />
+
+      <footer className="border-t border-zinc-200 py-8 dark:border-zinc-800">
+        <div className="mx-auto max-w-7xl px-4 text-center text-sm text-zinc-400 sm:px-6">
           Данные из Единой информационной системы в сфере закупок (zakupki.gov.ru) · 44-ФЗ
         </div>
       </footer>

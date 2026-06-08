@@ -39,17 +39,25 @@ class NotificationDispatcher:
             profiles = session.execute(
                 text("""
                     SELECT id, user_id, include_keywords, exclude_keywords,
-                           region_codes, min_price::text, max_price::text,
+                           region_codes, okpd2_codes, min_price::text, max_price::text,
                            procedure_types, notify_telegram, notify_vkteams
                     FROM user_search_profiles WHERE is_active = TRUE
                 """)
             ).fetchall()
 
             name_lower = procurement.name.lower()
+            okpd2_rows = session.execute(
+                text("""
+                    SELECT DISTINCT okpd2_code FROM procurement_lots
+                    WHERE procurement_id = :id AND okpd2_code IS NOT NULL
+                """),
+                {"id": procurement_id},
+            ).fetchall()
+            okpd2_codes = [r.okpd2_code for r in okpd2_rows]
             queued = 0
 
             for profile in profiles:
-                if not self._matches(procurement, name_lower, profile):
+                if not self._matches(procurement, name_lower, okpd2_codes, profile):
                     continue
 
                 platforms = []
@@ -80,7 +88,18 @@ class NotificationDispatcher:
             session.commit()
             return queued
 
-    def _matches(self, procurement, name_lower: str, profile) -> bool:
+    def _matches(self, procurement, name_lower: str, okpd2_codes: list, profile) -> bool:
+        has_filters = (
+            profile.region_codes
+            or profile.include_keywords
+            or profile.okpd2_codes
+            or profile.procedure_types
+            or profile.min_price
+            or profile.max_price
+        )
+        if not has_filters:
+            return False
+
         if profile.region_codes:
             if not procurement.region_code or procurement.region_code not in profile.region_codes:
                 return False
@@ -110,7 +129,16 @@ class NotificationDispatcher:
             if kw.lower() in name_lower:
                 return False
 
-        return bool(profile.include_keywords or profile.region_codes)
+        if profile.okpd2_codes:
+            if okpd2_codes:
+                has_okpd2 = any(
+                    any(pc.startswith(c) or c.startswith(pc) for pc in okpd2_codes)
+                    for c in profile.okpd2_codes
+                )
+                if not has_okpd2:
+                    return False
+
+        return True
 
     def dispatch_pending(self) -> dict:
         """Trigger Next.js notification dispatcher."""

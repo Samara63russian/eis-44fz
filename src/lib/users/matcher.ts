@@ -1,4 +1,4 @@
-import { sql, type SQL } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { searchProcurements } from "@/lib/eis/search";
 
@@ -49,6 +49,14 @@ export async function searchForProfile(
   });
 }
 
+async function getProcurementOkpd2Codes(procurementId: string): Promise<string[]> {
+  const rows = await db.execute<{ okpd2_code: string }>(sql`
+    SELECT DISTINCT okpd2_code FROM procurement_lots
+    WHERE procurement_id = ${procurementId} AND okpd2_code IS NOT NULL
+  `);
+  return rows.map((r) => r.okpd2_code);
+}
+
 export async function matchProcurementToProfiles(procurementId: string): Promise<
   Array<{ userId: string; profileId: string; notifyTelegram: boolean; notifyVkteams: boolean }>
 > {
@@ -67,6 +75,7 @@ export async function matchProcurementToProfiles(procurementId: string): Promise
 
   const p = procurement[0];
   const nameLower = p.name.toLowerCase();
+  const okpd2Codes = await getProcurementOkpd2Codes(procurementId);
 
   const profiles = await getActiveProfiles();
   const matches: Array<{
@@ -77,7 +86,7 @@ export async function matchProcurementToProfiles(procurementId: string): Promise
   }> = [];
 
   for (const profile of profiles) {
-    if (!matchesProfile(p, nameLower, profile)) continue;
+    if (!matchesProfile(p, nameLower, okpd2Codes, profile)) continue;
     matches.push({
       userId: profile.user_id,
       profileId: profile.id,
@@ -96,8 +105,19 @@ function matchesProfile(
     procedure_type: string | null;
   },
   nameLower: string,
+  okpd2Codes: string[],
   profile: UserProfile
 ): boolean {
+  const hasFilters =
+    profile.region_codes.length > 0 ||
+    profile.include_keywords.length > 0 ||
+    profile.okpd2_codes.length > 0 ||
+    profile.procedure_types.length > 0 ||
+    profile.min_price !== null ||
+    profile.max_price !== null;
+
+  if (!hasFilters) return false;
+
   if (profile.region_codes.length > 0) {
     if (!procurement.region_code || !profile.region_codes.includes(procurement.region_code)) {
       return false;
@@ -111,6 +131,13 @@ function matchesProfile(
     ) {
       return false;
     }
+  }
+
+  if (profile.okpd2_codes.length > 0) {
+    const hasOkpd2Match = profile.okpd2_codes.some((code) =>
+      okpd2Codes.some((pCode) => pCode.startsWith(code) || code.startsWith(pCode))
+    );
+    if (!hasOkpd2Match && okpd2Codes.length > 0) return false;
   }
 
   if (profile.min_price) {
@@ -131,7 +158,7 @@ function matchesProfile(
     if (nameLower.includes(kw.toLowerCase())) return false;
   }
 
-  return profile.include_keywords.length > 0 || profile.region_codes.length > 0;
+  return true;
 }
 
 export async function queueNotificationsForProcurement(procurementId: string) {
